@@ -1,0 +1,6 @@
+.DS_Store
+.orca/
+logs/
+node_modules/
+*.zip
+*.db*

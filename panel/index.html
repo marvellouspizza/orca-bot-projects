@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--fg:var(--orca-foreground,#222);--bg:var(--orca-background,#fff);--dim:color-mix(in srgb,var(--fg) 64%,var(--bg));--soft:color-mix(in srgb,var(--fg) 5%,transparent);--line:color-mix(in srgb,var(--fg) 11%,transparent);--blue:#2665d9;--green:#108360}
+html.dark{--blue:#83b8ff;--green:#56d7ac;color-scheme:dark}
+body{margin:0;color:var(--fg);background:var(--bg);font:12px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;user-select:none}
+button,input{font:inherit;color:inherit;background:none;border:none;min-width:0;padding:0}
+button{cursor:pointer;display:flex;align-items:center;text-align:left;border-radius:6px}
+button:hover{background:var(--soft)}
+button:focus-visible,.search:focus-within{outline:2px solid var(--blue);outline-offset:-2px}
+button:active{background:var(--line)}
+button:disabled{cursor:default}
+svg{display:block;flex:none;width:16px;height:16px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+header{position:sticky;top:0;background:var(--bg);z-index:2;padding:5px 8px 6px;border-bottom:1px solid var(--line)}
+.line,.search,.meta,.name,.status{display:flex;align-items:center}
+.line{gap:3px;margin-bottom:4px}
+.view{font-size:12px;padding:4px 6px;white-space:nowrap;color:var(--dim)}
+.view[aria-pressed=true]{font-weight:650;color:var(--fg);background:var(--soft)}
+#project{width:100%;border:1px solid var(--line);border-radius:6px;padding:4px;background:var(--bg);color:var(--fg);font:inherit;margin:0 0 5px}
+#stream{padding:0 11px;user-select:text}
+article{padding:9px 1px}
+article+article{border-top:1px solid var(--line)}
+.route{display:flex;gap:6px;align-items:center;font-size:11.5px;font-weight:550}
+.route span{min-width:0;overflow-wrap:anywhere}
+.route svg{color:var(--dim);width:13px}
+.detail{font-size:11.5px;line-height:1.5;margin:4px 0;overflow-wrap:anywhere}
+.receipt{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:10.5px}
+.receipt time{margin-left:auto;font-variant-numeric:tabular-nums}
+.receipt .kind{color:var(--blue)}
+#streamNote{font-size:10.5px;line-height:1.5;color:var(--dim);padding:6px 10px;background:var(--soft)}
+dialog.menu{position:fixed;margin:0;width:132px;padding:4px;border-radius:8px}
+dialog.menu::backdrop{background:transparent}
+dialog.menu button{width:100%;padding:6px 8px}
+.grow{flex:1;min-width:0}
+.tool{justify-content:center;width:23px;height:22px;color:var(--dim);flex:none}
+.tool:hover{color:var(--fg)}
+.search{height:26px;gap:7px;background:var(--soft);border:1px solid var(--line);border-radius:7px;color:var(--dim);padding:0 8px}
+.search input{flex:1;color:var(--fg);outline:0;width:100%}
+input::placeholder{color:var(--dim)}
+.meta{gap:4px;margin-top:5px;flex-wrap:wrap}
+.filter{font-size:11px;color:var(--dim);padding:2px 6px;border-radius:6px;gap:5px}
+.filter[aria-pressed=true]{color:var(--fg);background:color-mix(in srgb,var(--fg) 9%,transparent);font-weight:550}
+.dot{display:inline-block;width:6px;height:6px;flex:none;background:var(--blue);border-radius:50%}
+.green{background:var(--green)}
+#groups{padding:1px 5px}
+section{padding:3px 0}
+section+section{border-top:1px solid var(--line);padding-top:4px}
+.head{gap:5px;width:100%;padding:4px 6px;font-weight:600}
+.head svg{color:var(--dim)}
+.head svg:first-child{height:13px;width:13px;stroke-width:2.3}
+.head[aria-expanded=true] svg:first-child{transform:rotate(90deg)}
+.count{padding:0 6px;min-width:20px;line-height:18px;text-align:center;background:var(--soft);color:var(--dim);border-radius:6px;font-size:11px;font-weight:500}
+.ell{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.top{display:flex;align-items:center}
+.row{flex:1;gap:7px;padding:4px 2px 4px 8px}
+.face{width:27px;height:27px;background:var(--soft);display:grid;place-items:center;flex:none;border-radius:7px;overflow:hidden;font-size:13px;font-weight:600}
+.face img{width:100%;height:100%;object-fit:cover}
+.name{font-size:12px;font-weight:550;gap:5px;line-height:16px}
+.ago,.extra{flex:none;margin-left:auto;font-size:10px;color:var(--dim);font-weight:400}
+.summary{display:block;line-height:14px;font-size:11px;color:var(--dim)}
+.live{color:var(--fg);font-weight:550}
+.working,.active{color:var(--green)}
+.twisty{height:28px;width:21px;flex:none;color:var(--dim);justify-content:center}
+.twisty svg{width:13px}
+.twisty[aria-expanded=true] svg{transform:rotate(90deg)}
+.sessions{padding:0 2px 3px 26px}
+.chat{font-size:11.5px;width:100%;padding:3px 5px;gap:6px;min-height:23px}
+.chatline,.window{display:flex;align-items:center}
+.chatline .chat{flex:1}
+.windows-toggle{flex:none;color:var(--dim);font-size:10.5px;gap:2px;padding:4px 2px 4px 4px}
+.windows-toggle svg{width:12px;height:12px}
+.windows-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+.window,.rest-toggle{width:calc(100% - 11px);border-radius:0 5px 5px 0}
+.rest-toggle{margin-left:11px;padding:4px 6px;gap:4px;font-size:10.5px;color:var(--dim);border-left:1px solid var(--line)}
+.rest-toggle svg{width:12px;height:12px}
+.rest-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+.window{font-size:11px;gap:6px;min-height:22px;padding:3px 5px 3px 8px;margin-left:11px;border-left:1px solid var(--line)}
+.window .mark{width:9px;text-align:center;color:var(--dim);flex:none}
+.window .pending{color:var(--blue)}
+.window .extra{font-size:10px}
+.other{font-size:11px;color:var(--dim);padding-left:5px}
+.glyph{position:relative;display:flex;align-items:center;color:var(--dim)}
+.glyph svg{width:13px;height:13px}
+.ring{display:inline-block;flex:none;border-radius:50%;width:9px;height:9px;border:1.5px solid #df91385c;border-top-color:#c56a0b;animation:spin 1.1s linear infinite}
+.glyph .ring,.glyph .dot{position:absolute;right:-2px;bottom:-2px;outline:1px solid var(--bg);background-color:var(--bg)}
+.glyph .ring{width:7px;height:7px}
+.glyph .dot{background:var(--blue)}
+.more{font-size:10.5px;color:var(--dim);padding:3px 5px 3px 24px}
+.empty{text-align:center;padding:34px 6px;font-size:13px;color:var(--dim)}
+#sync,#note,footer{color:var(--dim);font-size:11px;padding:10px 14px;line-height:1.6}
+footer{border-top:1px solid var(--line);margin:2px 7px;padding:6px 3px;font-size:10px}
+#sync,#note{color:var(--fg);background:var(--soft);user-select:text}
+#refresh.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:245px){.row{padding-left:14px}.meta{gap:0}.filter{padding:3px 4px}}
+.groupbar{display:flex;align-items:center;border-radius:6px}
+.groupbar .head{flex:1}
+.groupbar .options{margin-right:1px}
+.row,.head{touch-action:pan-y;scroll-margin-top:92px}
+.face img{pointer-events:none}
+.top .options{opacity:0;width:18px}
+.top:hover .options,.top:focus-within .options{opacity:1}
+.options svg{width:14px;height:14px;stroke-width:2.8}
+.options:hover{color:var(--fg)}
+.placeholder{color:var(--dim);border:1px dashed var(--line);border-radius:6px;margin:1px 6px 4px;padding:6px;font-size:11px;text-align:center}
+.moving{opacity:.4}
+.ghost{position:fixed;max-width:85%;border-radius:7px;background:var(--fg);color:var(--bg);font-weight:500;font-size:12px;padding:5px 10px;z-index:10;pointer-events:none;box-shadow:0 3px 10px #0002}
+.drop-in{outline:1px solid var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.drop-before{box-shadow:inset 0 2px var(--blue)}
+.drop-after{box-shadow:inset 0 -2px var(--blue)}
+dialog{width:calc(100% - 18px);max-width:360px;max-height:calc(100% - 18px);padding:0;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 32px #0002}
+dialog::backdrop{background:#0003}
+form{padding:12px;overflow-wrap:anywhere}
+h2{margin:0;font-size:13px;font-weight:600}
+.close{font-size:17px}
+.group-name{width:100%;margin-top:8px;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--soft)}
+.group-name:focus{outline:1px solid var(--blue)}
+.error:not(:empty){font-size:11px;color:#db503f;margin-top:5px}
+.hint{font-size:11px;color:var(--dim);margin:10px 0 4px}
+.members{max-height:40vh;overflow:auto;overscroll-behavior:contain}
+.member{display:flex;width:100%;align-items:center;gap:6px;cursor:pointer;padding:6px 4px;border-radius:5px}
+.member:hover{background:var(--soft)}
+.member input{margin:0}
+.origin{max-width:45%;color:var(--dim);font-size:10px}
+.actions{display:flex;gap:5px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.actions button{padding:5px 9px;background:var(--soft)}
+.actions .primary{background:var(--fg);color:var(--bg)}
+.actions .danger{color:#dc493f}
+.actions .danger:first-child{margin-right:auto}
+.actions button:hover{opacity:.8}
+</style>
+</head>
+<body>
+<header>
+<div class="line"><button class="view" id="bots" aria-pressed="true">项目 Bots</button>
+<button class="view" id="messages" aria-pressed="false">消息流</button><span class="grow"></span>
+<button class="tool" id="add" disabled title="新建分组" aria-label="新建分组"></button><button class="tool" id="fold"></button><button class="tool" id="refresh" aria-label="刷新" title="刷新"></button></div>
+<select id="project" aria-label="消息所属项目" hidden></select>
+<label class="search"><input id="query" type="search" autocomplete="off" aria-label="搜索项目、Bot、会话或窗口" placeholder="搜索项目、Bot、会话或窗口"><input id="find" type="search" autocomplete="off" aria-label="搜索收发方或消息摘要" placeholder="搜索收发方或消息摘要" hidden></label>
+<div class="meta" id="filters"></div>
+<div class="meta" id="kinds" hidden></div>
+</header>
+<div id="note" role="status" hidden></div>
+<div id="sync" role="status" hidden></div>
+<dialog id="editor" aria-label="管理分组"></dialog>
+<dialog class="menu" id="renameMenu" aria-label="名称选项"></dialog>
+<div hidden id="streamNote" role="status"></div>
+<main hidden id="stream"></main>
+<main id="groups"><div class="empty">正在读取本机项目…</div></main>
+<footer id="foot" hidden></footer>
+<script>
+const $=s=>document.querySelector(s)
+const paths={
+  plus:'M5 12H19M12 5V19',options:'M4 12h.1M12 12h.1M20 12h.1',
+  custom:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+  home:'M3 10 12 3 21 10V20H14V14H10V20H3Z',
+  chat:'M3 20V6Q3 3 6 3H18Q21 3 21 6V15Q21 18 18 18H7L3 21Z',
+  right:'M9 6l6 6-6 6',go:'M5 12h14m-6-6 6 6-6 6',
+  folder:'M3 7V5a1 1 0 0 1 1-1h6l2.5 3H20a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18',
+  loose:'M3 12l4-8h10l4 8v7H3Zm0 0h5l2 3h4l2-3h5',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6',
+  refresh:'M20 5v6h-6M4 19v-6h6M5 9a8 8 0 0 1 14-2l1 4M4 13l1 4a8 8 0 0 0 14-2',
+  collapse:'M7 3l5 5 5-5M7 21l5-5 5 5',expand:'M7 8l5-5 5 5M7 16l5 5 5-5'
+}
+function icon(key){
+ const el=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ el.setAttribute('viewBox','0 0 24 24');el.setAttribute('aria-hidden','true')
+ const path=document.createElementNS(el.namespaceURI,'path');path.setAttribute('d',paths[key]);el.append(path);return el
+}
+function tag(t,cls,txt){const e=document.createElement(t);e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+const notice=msg=>{$('#note').hidden=!msg;$('#note').textContent=msg}
+let groups=[],collapsed=new Set(),filter='all',busy=false,opening=false,last='',save=Promise.resolve()
+const running=b=>b.state==='working'
+const states={working:'运行中',permission:'待确认',done:'已完成',active:'已打开',inactive:'空闲'}
+const active=()=>$('#query').value.trim().toLowerCase()
+const windowFolds=new Map(),searchFolds=new Map()
+function setWindows(key,open){
+ if(active())searchFolds.set(key,open)
+ else{
+  windowFolds.set(key,open)
+  const entries=Array.from(windowFolds).slice(-400)
+  save=save.then(()=>orca.storage.set('windowsV1',entries)).catch(()=>notice('窗口折叠状态未能保存。'))
+ }
+ draw()
+}
+let aliases=new Map(),namesReady=false
+const aliasKey=item=>(item.title!==undefined?'chat:':'window:')+item.id
+const autoName=item=>item.title??item.name
+const display=item=>aliases.get(aliasKey(item))||autoName(item)
+const original=item=>item.original||autoName(item)
+const titleMatch=item=>[original(item),autoName(item),display(item)].some(s=>s.toLowerCase().includes(active()))
+const windowMatch=item=>!!active()&&item.windows?.some(titleMatch)
+const chatMatch=c=>titleMatch(c)||windowMatch(c)
+// The directory always retains Orca's own project assignment. Layout is a
+// separate, local preference keyed by stable Bot and group identifiers.
+let directory=[],layout={custom:[],moves:{},order:[],ranks:{}},layoutReady=false
+let drag=null,deferredDraw=false
+const modal=$('#editor')
+function sorted(items,order=[]){
+ const rank=new Map(order.map((id,i)=>[id,i]))
+ return items.sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity))
+}
+function regroup(){
+ const buckets=new Map([...layout.custom,...directory].map(g=>[g.id,{id:g.id,name:g.name,bots:[],custom:g.id.startsWith('manual:')}]))
+ for(const source of directory)for(const b of source.bots){
+  const dest=buckets.get(layout.moves[b.id])||buckets.get(source.id)
+  dest.bots.push({...b,homeId:source.id,homeName:source.name})
+ }
+ groups=sorted([...buckets.values()],layout.order)
+ for(const g of groups)sorted(g.bots,layout.ranks[g.id])
+}
+function allBots(){return groups.flatMap(g=>g.bots)}
+function assign(b,to){
+ if(to===b.homeId)delete layout.moves[b.id]
+ else layout.moves[b.id]=to
+ for(const ids of Object.values(layout.ranks)){
+  const i=ids.indexOf(b.id)
+  if(i>=0)ids.splice(i,1)
+ }
+}
+function commitLayout(target){
+ const value=structuredClone(layout)
+ save=save.then(()=>orca.storage.set('layoutV1',value)).catch(()=>notice('分组未能保存。当前更改仅在本次打开期间有效。'))
+ if(target!==undefined){
+  collapsed.delete(target)
+  persist()
+  filter='all';$('#query').value='';autoExpand=true
+ }
+ regroup();draw()
+ if(target!==undefined){
+  const el=Array.from(document.querySelectorAll('section')).find(e=>e.dataset.group===target)
+  el?.querySelector('.head').scrollIntoView({block:'nearest'})
+ }
+}
+function placeBot(botId,to,anchor,after=false){
+ const bot=allBots().find(b=>b.id===botId),group=groups.find(g=>g.id===to)
+ if(!bot||!group||botId===anchor)return
+ const ids=group.bots.map(b=>b.id).filter(id=>id!==botId)
+ const at=ids.indexOf(anchor)
+ ids.splice(at<0?ids.length:at+Number(after),0,botId)
+ assign(bot,to)
+ layout.ranks[to]=ids
+ commitLayout(to)
+}
+function moveGroup(id,to,after){
+ if(id===to)return
+ const ids=groups.map(g=>g.id).filter(k=>k!==id)
+ if(!ids.includes(to))return
+ ids.splice(ids.indexOf(to)+Number(after),0,id)
+ layout.order=ids
+ commitLayout()
+}
+function action(text,fn,cls=''){
+ const b=tag('button',cls,text)
+ b.type='button';b.onclick=fn
+ return b
+}
+function showForm(title){
+ modal.setAttribute('aria-label',title)
+ modal.replaceChildren()
+ const form=tag('form','')
+ form.onsubmit=e=>e.preventDefault()
+ const head=tag('div','line')
+ head.append(tag('h2','grow',title),action('×',()=>modal.close(),'tool close'))
+ head.lastChild.setAttribute('aria-label','关闭')
+ form.append(head);modal.append(form)
+ return form
+}
+function openModal(focus){
+ if(!modal.open)modal.showModal()
+ focus?.focus();focus?.select()
+}
+function rename(item){
+ const key=aliasKey(item)
+ const form=showForm('重命名')
+ const input=tag('input','group-name')
+ input.setAttribute('aria-label','显示名称')
+ input.maxLength=64;input.value=display(item).slice(0,64)
+ const error=tag('div','error')
+ error.setAttribute('role','alert')
+ const bar=tag('div','actions')
+ function change(name){
+  if(name)aliases.set(key,name)
+  else aliases.delete(key)
+  const snapshot=[...aliases]
+  save=save.then(()=>orca.storage.set('aliasesV1',snapshot)).catch(()=>notice('改名未保存，当前仅在本次打开期间有效。'))
+  modal.close();draw()
+ }
+ const reset=action('恢复自动命名',()=>change(null))
+ reset.disabled=!aliases.has(key)
+ if(!reset.disabled)bar.append(reset)
+ const submit=tag('button','primary','保存')
+ submit.type='submit'
+ bar.append(action('取消',()=>modal.close()),submit)
+ form.append(input,error,tag('div','hint','原名 · '+original(item)),bar)
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const name=input.value.trim()
+  if(!name){error.textContent='请输入显示名称';input.focus();return}
+  change(name)
+ }
+ openModal(input)
+}
+const menu=$('#renameMenu')
+menu.onclick=e=>{if(e.target===menu)menu.close()}
+function nameActions(el,item){
+ el.title+=(original(item)!==display(item)?'\n原名 · '+original(item):'')+'\n右键重命名'
+ el.setAttribute('aria-haspopup','dialog')
+ el.oncontextmenu=e=>{
+  e.preventDefault()
+  if(!namesReady){notice('尚未读取自定义名称，请重新打开面板后重试。');return}
+  const button=action('重命名',()=>{menu.close();rename(item)})
+  menu.replaceChildren(button);menu.showModal()
+  const rect=el.getBoundingClientRect()
+  menu.style.left=Math.max(4,Math.min(e.clientX||rect.left,innerWidth-menu.offsetWidth-4))+'px'
+  menu.style.top=Math.max(4,Math.min(e.clientY||rect.bottom,innerHeight-menu.offsetHeight-4))+'px'
+ }
+}
+function editGroup(g){
+ if(!layoutReady)return
+ const form=showForm(g?'编辑分组':'新建分组')
+ const name=tag('input','group-name')
+ name.placeholder='分组名称';name.maxLength=32;name.setAttribute('aria-label','分组名称')
+ name.value=g?.name||''
+ const error=tag('div','error')
+ error.setAttribute('role','alert')
+ name.oninput=()=>{error.textContent=''}
+ form.append(name,error)
+ const bots=allBots()
+ const list=tag('div','members')
+ const checks=[]
+ for(const b of bots){
+  const label=tag('label','member'),check=tag('input','')
+  check.type='checkbox';check.checked=!!g?.bots.some(member=>member.id===b.id)
+  const owner=groups.find(group=>group.bots.includes(b))
+  label.append(check,tag('span','grow ell',b.name),tag('span','ell origin',owner.name))
+  list.append(label);checks.push({b,check,initial:check.checked})
+ }
+ if(bots.length)form.append(tag('div','hint','选择 Bot，或稍后拖入分组'),list)
+ const bar=tag('div','actions')
+ if(g)bar.append(action('删除',()=>confirmDelete(g),'danger'))
+ const submit=tag('button','primary',g?'保存':'创建')
+ submit.type='submit'
+ bar.append(action('取消',()=>modal.close()),submit)
+ form.append(bar)
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const title=name.value.trim()
+  if(!title||groups.some(k=>k.id!==g?.id&&k.name.toLowerCase()===title.toLowerCase())){
+   error.textContent=title?'该分组名称已存在':'请输入分组名称'
+   name.focus();return
+  }
+  const id=g?.id||'manual:'+Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  if(g)layout.custom.find(k=>k.id===id).name=title
+  else{
+   layout.custom.unshift({id,name:title})
+   layout.order=[id,...groups.map(k=>k.id)]
+  }
+  for(const {b,check,initial} of checks)if(check.checked!==initial)assign(b,check.checked?id:b.homeId)
+  modal.close();commitLayout(id)
+ }
+ openModal(name)
+}
+function confirmDelete(g){
+ const form=showForm('删除分组')
+ form.append(tag('p','', '删除「'+g.name+'」后，组内 Bot 将恢复按项目分组。Bot 和会话会保留。'))
+ const bar=tag('div','actions')
+ const cancel=action('取消',()=>editGroup(g))
+ bar.append(cancel,action('删除分组',()=>{
+  layout.custom=layout.custom.filter(k=>k.id!==g.id)
+  layout.order=layout.order.filter(id=>id!==g.id)
+  for(const [id,to] of Object.entries(layout.moves))if(to===g.id)delete layout.moves[id]
+  delete layout.ranks[g.id]
+  collapsed.delete(g.id);persist()
+  modal.close();commitLayout()
+ },'danger'))
+ form.append(bar);openModal()
+ cancel.focus()
+}
+function chooseGroup(b){
+ if(!layoutReady)return
+ const form=showForm('移动「'+b.name+'」')
+ const list=tag('div','members destinations')
+ const current=groups.find(g=>g.bots.includes(b))
+ for(const g of groups){
+  const item=action('',()=>{modal.close();placeBot(b.id,g.id)},'member')
+  item.append(icon(g.custom?'custom':'folder'),tag('span','ell grow',g.name))
+  if(g.id===b.homeId)item.append(tag('span','origin','跟随项目'))
+  if(g.id===current?.id){item.append(tag('span','active','✓'));item.onclick=()=>modal.close()}
+  list.append(item)
+ }
+ form.append(list,tag('div','hint','仅调整右侧显示，项目绑定保持不变。'))
+ openModal()
+}
+function moreButton(title,fn){
+ const btn=action('',fn,'tool options')
+ btn.append(icon('options'));btn.title=title;btn.setAttribute('aria-label',title)
+ return btn
+}
+modal.addEventListener('click',e=>{
+ if(e.target===modal)modal.close()
+})
+$('#add').append(icon('plus'))
+$('#add').onclick=()=>editGroup(null)
+
+// Keep the original click target attached while a directory refresh comes in.
+let pressed=null,pressTimer
+function releasePress(){
+ clearTimeout(pressTimer)
+ pressed=null
+ if(deferredDraw&&!drag)draw()
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.button!==0||e.isPrimary===false||!e.target.closest('button')||e.target.closest('dialog'))return
+ pressed=e.pointerId
+ clearTimeout(pressTimer)
+ // A press on a draggable row may have started pointer capture, too.
+ pressTimer=setTimeout(()=>{releasePress();finishDrag(false)},10000)
+},true)
+document.addEventListener('pointerup',e=>{
+ if(pressed!==e.pointerId)return
+ // The click follows pointerup. A release elsewhere may produce no click.
+ clearTimeout(pressTimer)
+ pressTimer=setTimeout(releasePress,e.pointerType==='touch'?350:0)
+},true)
+document.addEventListener('click',e=>{if(pressed===e.pointerId)releasePress()})
+document.addEventListener('pointercancel',e=>{if(pressed===e.pointerId)releasePress()},true)
+
+// Pointer capture also works in embedded panels that disable native HTML drag.
+function draggable(el,kind,item){
+ el.ondragstart=e=>e.preventDefault()
+ el.onpointerdown=e=>{
+  if(!layoutReady||drag||e.button!==0||!e.isPrimary)return
+  drag={el,kind,item,pid:e.pointerId,x:e.clientX,y:e.clientY}
+  el.setPointerCapture(e.pointerId)
+ }
+}
+function clearTarget(d){
+ d.indicator?.classList.remove('drop-in','drop-before','drop-after')
+ d.indicator=null;d.dest=null
+}
+function aim(d){
+ clearTarget(d)
+ const hit=document.elementFromPoint(d.x,d.y)
+ const section=hit?.closest('section')
+ if(!section)return
+ const group=section.dataset.group,bot=hit.closest('.bot')
+ const sort=d.kind==='group'
+ if(sort&&d.item.id===group||!sort&&bot?.dataset.bot===d.item.id)return
+ const anchor=sort?section:bot
+ d.indicator=anchor||section.querySelector('.groupbar')
+ const rect=d.indicator.getBoundingClientRect()
+ const after=d.y>rect.top+Math.min(rect.height/2,sort?26:38)
+ d.indicator.classList.add(!anchor?'drop-in':after?'drop-after':'drop-before')
+ d.dest={group,anchor:bot?.dataset.bot,after}
+}
+function scrollDrag(){
+ const d=drag
+ if(!d?.ghost)return
+ const top=$('header').getBoundingClientRect().bottom
+ const dy=d.y<top+20?-8:d.y>innerHeight-28?8:0
+ if(dy){window.scrollBy(0,dy);aim(d)}
+ d.frame=requestAnimationFrame(scrollDrag)
+}
+document.addEventListener('pointermove',e=>{
+ const d=drag
+ if(!d||e.pointerId!==d.pid)return
+ if(!d.ghost){
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return
+  releasePress() // Drag now owns the redraw guard until drop or cancellation.
+  d.ghost=tag('div','ghost ell',d.item.name)
+  document.body.append(d.ghost);d.el.classList.add('moving')
+  d.frame=requestAnimationFrame(scrollDrag)
+ }
+ d.x=e.clientX;d.y=e.clientY
+ d.ghost.style.left=Math.max(2,Math.min(innerWidth-d.ghost.offsetWidth-4,d.x+8))+'px'
+ d.ghost.style.top=Math.max(1,d.y-32)+'px'
+ aim(d)
+})
+function finishDrag(drop){
+ const d=drag
+ if(!d)return
+ drag=null
+ if(d.ghost){
+  const dest=d.dest
+  cancelAnimationFrame(d.frame);clearTarget(d)
+  d.ghost.remove();d.el.classList.remove('moving')
+  const suppress=e=>{e.stopImmediatePropagation();e.preventDefault()}
+  if(drop){
+   document.addEventListener('click',suppress,true)
+   setTimeout(()=>document.removeEventListener('click',suppress,true),0)
+  }else{
+   d.el.onclick=null
+   deferredDraw=true
+  }
+  if(drop&&dest){
+   if(d.kind==='group')moveGroup(d.item.id,dest.group,dest.after)
+   else placeBot(d.item.id,dest.group,dest.anchor,dest.after)
+  }
+ }
+ if(deferredDraw&&pressed===null)draw()
+}
+document.addEventListener('pointerup',e=>{if(e.pointerId===drag?.pid)finishDrag(true)})
+for(const name of ['pointercancel','lostpointercapture'])document.addEventListener(name,e=>{
+ if(e.pointerId===drag?.pid)finishDrag(false)
+})
+window.addEventListener('blur',()=>{releasePress();finishDrag(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)finishDrag(false)})
+
+function visible(){
+ const q=active()
+ return groups.map(g=>({...g,bots:g.bots.filter(b=>(filter==='all'||(filter==='unread'?b.unread:running(b))) &&
+  ([g.name,b.homeName,b.name,b.agent||''].some(txt=>txt.toLowerCase().includes(q))||windowMatch(b)||b.sessions?.some(chatMatch)))})).filter(g=>g.bots.length||(filter==='all'&&!q))
+}
+function persist(){
+ const ids=[...collapsed]
+ save=save.then(()=>orca.storage.set('folds',ids)).catch(()=>notice('未能保存折叠状态。'))
+}
+function setFold(id,fold){if(fold)collapsed.add(id);else collapsed.delete(id)}
+const manualOpen=new Set(),manualClose=new Set(),showAllHistory=new Set()
+const isLive=s=>s.state==='working'||s.state==='waiting'||s.state==='blocked'
+function ago(t){
+ if(!t)return ''
+ const m=Math.max(0,Math.floor((Date.now()-t)/60000))
+ return m<1?'刚刚':m<60?m+'分钟':m<1440?Math.floor(m/60)+'小时':Math.floor(m/1440)+'天'
+}
+async function openChat(btn,b,session){
+ if(opening)return
+ opening=true;notice('');btn.disabled=true
+ try{
+  const r=await orca.plugin.request('openChat',{id:b.id,session:session?.id||null})
+  if(!r.ok){notice('会话已关闭或暂时不可用，请刷新列表。');void refresh(true)}
+ }catch{notice('打开请求未确认，请检查当前标签页。')}
+ finally{opening=false;btn.disabled=false}
+}
+async function openWindow(el,b,w){
+ if(opening)return
+ opening=true;notice('');el.disabled=true
+ try{
+  const r=await orca.plugin.request('openWindow',{id:b.id,windowId:w.id},{timeoutMs:11000})
+  if(!r.ok){
+   notice(r.reason==='missing'?'窗口已移除或归属已变，正在刷新。':'未能打开该窗口，请刷新后重试。')
+   void refresh(true)
+  }
+ }catch{notice('未能确认是否打开，请检查当前窗口。')}
+ finally{opening=false;el.disabled=false}
+}
+function windowRow(b,w){
+ const el=tag('button','window')
+ const status=states[w.state]||'未知'
+ el.dataset.key='open:'+w.id
+ el.title='打开 '+display(w)+' · '+status
+ el.setAttribute('aria-label',el.title)
+ nameActions(el,w)
+ el.append(w.state==='working'?tag('span','ring'):tag('span','mark'+(w.state==='permission'?' pending':''),w.state==='done'?'✓':'•'),
+   tag('span','ell grow',display(w)),tag('span','extra'+(w.state==='working'?' active':w.state==='permission'?' pending':''),status))
+ el.onclick=()=>openWindow(el,b,w)
+ return el
+}
+function appendWindows(list,b,c,chat){
+ const windows=(c||b).windows
+ if(!windows?.length){list.append(chat);return}
+ const key='windows:'+b.id+':'+(c?.id||'')
+ const line=tag('div','chatline')
+ line.append(chat||tag('span','other grow','其他窗口'))
+ const busy=windows.filter(w=>w.state==='working').length
+ const pending=windows.filter(w=>w.state==='permission').length
+ const matches=windowMatch(c||b)
+ const folds=active()?searchFolds:windowFolds
+ const expanded=folds.get(key)??(!!matches||!!(c&&(busy||pending)))
+ const label=windows.length+' 个窗口'
+ const toggle=tag('button','windows-toggle',label)
+ toggle.dataset.key=key
+ toggle.append(icon('right'))
+ toggle.setAttribute('aria-expanded',expanded)
+ toggle.setAttribute('aria-label',(expanded?'收起':'展开')+(c?display(c):'其他窗口')+' · '+label)
+ toggle.title=label+' · '+busy+' 个工作中'+(pending?' · '+pending+' 个待确认':'')
+ toggle.onclick=()=>setWindows(key,!expanded)
+ line.append(toggle);list.append(line)
+ if(!expanded)return
+ const rest=[]
+ for(const w of windows){
+  if(matches&&!titleMatch(w))continue
+  if(!matches&&w.state!=='working'&&w.state!=='permission')rest.push(w)
+  else list.append(windowRow(b,w))
+ }
+ if(!rest.length)return
+ // When all windows are inactive the outer arrow is already their disclosure.
+ if(rest.length!==windows.length){
+  const restKey=key+':rest'
+  const open=folds.get(restKey)??false
+  const onlyIdle=rest.every(w=>w.state==='inactive')
+  const title=rest.length+' 个'+(onlyIdle?'空闲窗口':rest.every(w=>['done','inactive'].includes(w.state))?'空闲或已完成窗口':'未运行窗口')
+  const more=tag('button','rest-toggle')
+  more.dataset.key=restKey
+  more.setAttribute('aria-expanded',open)
+  more.append(icon('right'),(open?'收起':'展开')+title)
+  more.onclick=()=>setWindows(restKey,!open)
+  list.append(more)
+  if(!open)return
+ }
+ for(const w of rest)list.append(windowRow(b,w))
+}
+function row(b){
+ const block=tag('div','bot'),top=tag('div','top'),btn=tag('button','row')
+ const chats=b.sessions||[],live=chats.filter(isLive)
+ const searching=!!active(),botKey='bot:'+b.id,historyKey='history:'+b.id
+ const recent=chats.find(c=>!c.home)
+ const expand=searching?(searchFolds.get(botKey)??true):
+  manualOpen.has(b.id)||(!manualClose.has(b.id)&&(running(b)||live.length>0||!!recent||!!b.windowCount))
+ btn.dataset.key='bot'+b.id;btn.title='打开 '+b.name+' 的主聊天 · 拖动可调整分组'
+ block.dataset.bot=b.id
+ draggable(btn,'bot',b)
+ btn.oncontextmenu=e=>{e.preventDefault();chooseGroup(b)}
+ const face=tag('span','face',Array.from(b.name)[0])
+ face.setAttribute('aria-hidden','true')
+ if(b.image){const img=new Image();img.alt='';img.onerror=()=>face.textContent=Array.from(b.name)[0];img.src=b.image;face.replaceChildren(img)}
+ const desc=tag('span','grow'),name=tag('span','name')
+ name.append(tag('span','ell',b.name))
+ if(b.unread){const d=tag('span','dot');d.title='未读';d.setAttribute('aria-label','未读');name.append(d)}
+ const time=tag('span','ago',ago(b.at));time.dataset.at=b.at||0;name.append(time)
+ const count=b.workerCount||b.runningCount||0
+ const label=count?count+' 个工作中':running(b)?'工作中':b.paused?'已暂停':live.length||b.state==='permission'?'待确认':b.state==='unknown'?'状态未知':'空闲'
+ const summary=tag('span','summary ell',label+(b.windowCount?' · '+b.windowCount+' 个窗口':''))
+ summary.title=summary.textContent+(count?(b.workerCount?'（按运行中的工作区统计）':'（按运行中的会话统计）'):'')
+ desc.append(name,summary);btn.append(face,desc)
+ btn.onclick=()=>openChat(btn,b)
+ const toggle=tag('button','twisty')
+ toggle.dataset.key='expand'+b.id
+ toggle.title=(expand?'收起':'展开')+b.name+' 的会话'
+ toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-expanded',expand)
+ toggle.append(icon('right'))
+ toggle.onclick=()=>{
+  if(searching){searchFolds.set(botKey,!expand);searchFolds.delete(historyKey)}
+  else if(expand){manualOpen.delete(b.id);showAllHistory.delete(b.id);manualClose.add(b.id)}
+  else{manualOpen.add(b.id);manualClose.delete(b.id)}
+  draw()
+ }
+ if(running(b)){const ring=tag('span','ring');ring.title='运行中';btn.append(ring)}
+ top.append(btn)
+ if(layoutReady)top.append(moreButton('移动 '+b.name+' 到分组',()=>chooseGroup(b)))
+ top.append(toggle);block.append(top)
+ if(!expand)return block
+ const list=tag('div','sessions')
+ const all=searching?(searchFolds.get(historyKey)??false):showAllHistory.has(b.id)
+ const compact=chats.filter(c=>c.home||isLive(c)||(!live.length&&c===recent)||
+  c.windows?.some(w=>w.state==='working'||w.state==='permission')||(searching&&chatMatch(c)))
+ for(const c of all?chats:compact){
+  const el=tag('button','chat'+(isLive(c)?' live':'')),glyph=tag('span','glyph')
+  el.dataset.key='chat'+b.id+c.id
+  const status=c.state==='working'?'运行中':isLive(c)?'待确认':ago(c.at)
+  el.title=display(c)+(status?' · '+status:'')
+  nameActions(el,c)
+  glyph.append(icon(c.home?'home':'chat'))
+  if(isLive(c))glyph.append(tag('span',c.state==='working'?'ring':'dot'))
+  el.append(glyph,tag('span','ell grow',display(c)))
+  if(!c.windows?.length&&isLive(c))el.append(tag('span','extra'+(c.state==='working'?' active':''),status))
+  else if(!c.windows?.length&&!c.home&&status){const t=tag('span','ago',status);t.dataset.at=c.at;el.append(t)}
+  el.onclick=()=>openChat(el,b,c)
+  appendWindows(list,b,c,el)
+ }
+ if(b.windows?.length)appendWindows(list,b,null,null)
+ const n=chats.length-compact.length
+ if(n>0){
+  const more=tag('button','more',all?'收起不活跃会话':'另有 '+n+' 个会话')
+  more.dataset.key=historyKey
+  more.setAttribute('aria-expanded',all)
+  more.onclick=()=>{
+   if(searching)searchFolds.set(historyKey,!all)
+   else if(all)showAllHistory.delete(b.id)
+   else showAllHistory.add(b.id)
+   draw()
+  }
+  list.append(more)
+ }
+ if(b.sessionsUnavailable||!chats.length||(b.sessionsUnresolved&&!b.workerCount))list.append(tag('div','more',b.sessionsUnavailable?'会话信息暂不可用':b.sessionsUnresolved?'工作区运行中，会话状态待同步':'暂无打开的会话'))
+ block.append(list);return block
+}
+let autoExpand=true
+function draw(){
+ if(drag||pressed!==null){deferredDraw=true;return}
+ deferredDraw=false
+ const focus=document.activeElement?.dataset?.key
+ const bots=groups.flatMap(g=>g.bots)
+ const filters=$('#filters');filters.replaceChildren()
+ for(const [k,name,n] of [['all','全部',bots.length],['working','运行中',bots.filter(running).length],['unread','未读',bots.filter(b=>b.unread).length]]){
+  const btn=tag('button','filter');btn.dataset.key=k
+  if(k!=='all' && n)btn.append(tag('span',k==='working'?'dot green':'dot'))
+  btn.append(name+' '+n);btn.setAttribute('aria-pressed',filter===k)
+  btn.onclick=()=>{filter=k;autoExpand=true;draw()};filters.append(btn)
+ }
+ const list=$('#groups');list.replaceChildren()
+ const show=visible(),expand=autoExpand&&(active()||filter!=='all')
+ const folded=g=>!expand&&collapsed.has(g.id)
+ const close=show.some(g=>!folded(g))
+ const toggle=$('#fold')
+ toggle.title=close?'全部折叠':'全部展开';toggle.setAttribute('aria-label',toggle.title);toggle.disabled=!show.length
+ toggle.replaceChildren(icon(close?'collapse':'expand'))
+ toggle.onclick=()=>{autoExpand=false;show.forEach(g=>setFold(g.id,close));persist();draw()}
+ for(const g of show){
+  const group=tag('section',''),head=tag('button','head')
+  group.dataset.group=g.id
+  const bar=tag('div','groupbar')
+  head.title=g.name+' · 拖动调整顺序'
+  draggable(head,'group',g)
+  head.dataset.key='group'+g.id;head.setAttribute('aria-expanded',!folded(g))
+  head.append(icon('right'),icon(g.custom?'custom':g.id?'folder':'loose'),tag('span','ell grow',g.name))
+  const busy=g.bots.filter(running).length,newCount=g.bots.filter(b=>b.unread).length
+  if(busy)head.append(tag('span','working',busy+' 运行'))
+  if(newCount){const dot=tag('span','dot');dot.title=newCount+' 个 Bot 未读';head.append(dot)}
+  head.append(tag('span','count',g.bots.length))
+  head.onclick=()=>{const next=!folded(g);if(expand)show.forEach(s=>setFold(s.id,false));autoExpand=false;setFold(g.id,next);persist();draw()}
+  bar.append(head)
+  if(g.custom)bar.append(moreButton('编辑分组 '+g.name,()=>editGroup(g)))
+  group.append(bar)
+  if(!folded(g)&&!g.bots.length)group.append(tag('div','placeholder','拖动 Bot 到这里'))
+  if(!folded(g))for(const b of g.bots)group.append(row(b))
+  list.append(group)
+ }
+ if(!show.length)list.append(tag('div','empty',!groups.length?'未找到本机 Bot':active()?'没有匹配的项目、Bot 或会话':filter==='working'?'当前没有运行中的 Bot':'暂无未读'))
+ if(focus)Array.from(document.querySelectorAll('[data-key]')).find(e=>e.dataset.key===focus)?.focus({preventScroll:true})
+}
+let inFeed=false,kind='全部',messages=[],requestId=0,feedBusy=false,feedState=''
+const project=$('#project')
+function syncProjects(){
+ const previous=project.value
+ project.replaceChildren()
+ for(const g of directory)if(g.id&&g.bots.length)project.add(new Option(g.name,g.id))
+ if([...project.options].some(o=>o.value===previous))project.value=previous
+ if(inFeed&&previous!==project.value)void refreshFeed(true)
+}
+const categories={'全部':null,'跨 Bot':null,'问答':['提问','回复'],'交接':['交接','派发','待合并'],'回报':['进展','回报','求助']}
+function drawFeed(empty=feedState){
+ feedState=empty
+ const list=$('#stream'),filters=$('#kinds')
+ filters.replaceChildren();list.replaceChildren()
+ for(const label of Object.keys(categories)){
+  const button=action(label,()=>{kind=label;drawFeed();window.scrollTo(0,0)},'filter')
+  button.setAttribute('aria-pressed',kind===label)
+  filters.append(button)
+ }
+ const q=$('#find').value.trim().toLowerCase()
+ for(const row of messages){
+  if(kind==='跨 Bot'&&!row.crossBot)continue
+  if(categories[kind]&&!categories[kind].includes(row.kind))continue
+  if(q&&![row.from,row.to,row.text,row.status,row.kind].some(s=>s.toLowerCase().includes(q)))continue
+  const card=tag('article',''),route=tag('div','route'),meta=tag('div','receipt')
+  route.append(tag('span','',row.from),icon('go'),tag('span','',row.to))
+  route.setAttribute('aria-label',row.from+' 发给 '+row.to)
+  const date=new Date(row.at)
+  const clock=tag('time','',date.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}))
+  clock.dateTime=date.toISOString();clock.title=date.toLocaleString('zh-CN',{hour12:false})
+  meta.append(tag('span','kind',row.kind),tag('span',row.status==='有回复'?'active':'',row.status),clock)
+  card.append(route,tag('div','detail',row.text),meta)
+  list.append(card)
+ }
+ if(!list.children.length)list.append(tag('div','empty',empty||(!messages.length?'该项目暂无可显示的传话':'没有匹配的消息')))
+}
+async function refreshFeed(force=false){
+ if(feedBusy&&!force)return
+ const id=++requestId,scope=project.value,note=$('#streamNote')
+ if(force){messages=[];drawFeed('正在读取消息…');note.textContent=''}
+ if(!scope){
+  feedBusy=false
+  $('#refresh').classList.remove('busy')
+  drawFeed(last?'暂无已绑定 Bot 的项目':'正在读取本机项目…')
+  note.textContent='仅列出有项目绑定的本机 Bot。'
+  return
+ }
+ feedBusy=true
+ if(force)$('#refresh').classList.add('busy')
+ try{
+  const data=await orca.plugin.request('messages',{projectId:scope},{timeoutMs:6000})
+  if(id!==requestId||!inFeed)return
+  if(!Array.isArray(data?.rows))throw Error('Unavailable')
+  if(force||JSON.stringify(data.rows)!==JSON.stringify(messages)||!messages.length){
+   messages=data.rows;drawFeed('')
+  }
+  note.textContent='本机跨 Bot 与关联 Worker · '+messages.length+' 条'+(data.limited?'（最近千条内）':'')+'。已传递不代表已读或执行。'
+ }catch{
+  if(id!==requestId||!inFeed)return
+  messages=[];drawFeed('暂时无法读取消息')
+  note.textContent='请检查本机编排记录或项目绑定，稍后将自动重试。'
+ }finally{
+  if(id===requestId){feedBusy=false;$('#refresh').classList.remove('busy')}
+ }
+}
+function switchView(next){
+ if(inFeed===next)return
+ inFeed=next
+ $('#bots').setAttribute('aria-pressed',!next)
+ $('#messages').setAttribute('aria-pressed',next)
+ for(const id of ['add','fold','query','filters','groups','foot'])$('#'+id).hidden=next
+ for(const id of ['find','project','stream','streamNote','kinds'])$('#'+id).hidden=!next
+ window.scrollTo(0,0)
+ if(next)void refreshFeed(true)
+ else{
+  requestId++;feedBusy=false;messages=[];$('#stream').replaceChildren()
+  $('#refresh').classList.remove('busy')
+  void refresh(true)
+ }
+}
+$('#bots').onclick=()=>switchView(false)
+$('#messages').onclick=()=>switchView(true)
+project.onchange=()=>{kind='全部';$('#find').value='';window.scrollTo(0,0);void refreshFeed(true)}
+$('#find').oninput=()=>drawFeed()
+let stamp=0,misses=0
+const syncNotice=msg=>{$('#sync').hidden=!msg;$('#sync').textContent=msg}
+async function loadDirectory(revision,force){
+ let reason='bridge'
+ for(const delay of [0,650,1800]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
+  try{
+   const result=await orca.plugin.request('directory',{revision,force},{timeoutMs:7000})
+   if(result?.failure){reason=result.failure;continue}
+   if(result?.revision && (result.revision===revision||Array.isArray(result.groups)))return result
+   reason='format'
+  }catch(e){reason=e.code==='timeout'?'timeout':'bridge'}
+ }
+ return {failure:reason}
+}
+async function refresh(force=false){
+ if(inFeed&&stamp&&!force)return refreshFeed()
+ if(inFeed&&force)void refreshFeed(true)
+ if(busy)return
+ busy=true
+ if(force)$('#refresh').classList.add('busy')
+ try{
+  const result=await loadDirectory(last,force)
+  if(result.failure){
+   misses++
+   const reason={bindings:'未能读取本机项目绑定',busy:'配置暂时被占用',timeout:'请求超时',bridge:'插件暂时未响应',format:'插件返回格式异常'}[result.failure]||'同步中断'
+   if(!stamp||misses>=2||force)syncNotice(reason+'，正在自动重试。')
+   if(!stamp)$('#groups').replaceChildren()
+   else $('#foot').textContent='上次更新 '+new Date(stamp).toLocaleTimeString('zh-CN',{hour12:false})+' · 正在重试'
+   return
+  }
+  if(result.groups){directory=result.groups;regroup();draw();last=result.revision;syncProjects()}
+  if(inFeed&&!project.value)void refreshFeed(true)
+  for(const el of document.querySelectorAll('[data-at]'))el.textContent=ago(Number(el.dataset.at))
+  stamp=Date.now()
+  misses=0
+  syncNotice('')
+  const foot=$('#foot');foot.hidden=inFeed
+  foot.textContent='本机 · '+new Date(stamp).toLocaleTimeString('zh-CN',{hour12:false})+' 更新'
+  if(groups.some(g=>g.bots.some(b=>b.state==='unknown')))foot.append('。部分工作区状态不可用。')
+ }catch(e){
+  last=''
+  syncNotice('列表显示异常，正在重新加载。')
+ }finally{busy=false;$('#refresh').classList.remove('busy')}
+}
+$('.search').prepend(icon('search'));$('#refresh').append(icon('refresh'))
+$('#refresh').onclick=()=>refresh(true)
+$('#query').oninput=()=>{autoExpand=true;searchFolds.clear();draw()}
+async function start(){
+ try{
+  const entries=await orca.storage.get('aliasesV1')
+  if(entries!=null){
+   if(!Array.isArray(entries)||entries.some(p=>!Array.isArray(p)||p.length!==2||p.some(s=>typeof s!=='string')))throw Error('Invalid names')
+   aliases=new Map(entries)
+  }
+  namesReady=true
+ }catch{notice('无法读取自定义名称，请重新打开面板后重试。')}
+ try{
+  const entries=await orca.storage.get('windowsV1')
+  if(Array.isArray(entries))for(const [key,open] of entries){
+   if(typeof key==='string'&&typeof open==='boolean')windowFolds.set(key,open)
+  }
+ }catch{notice('未能读取窗口折叠偏好。')}
+ try{const ids=await orca.storage.get('folds');if(Array.isArray(ids))collapsed=new Set(ids)}catch{notice('无法读取折叠偏好。')}
+ try{
+  const stored=await orca.storage.get('layoutV1')
+  if(stored!=null&&!(Array.isArray(stored)&&stored.length===0)){
+   if(!Array.isArray(stored.custom)||!Array.isArray(stored.order)||!stored.moves||!stored.ranks)throw Error('Invalid layout')
+   layout=stored
+  }
+  layoutReady=true;$('#add').disabled=false
+ }catch{notice('无法读取自定义分组，暂时只显示项目。重新打开面板后可重试。')}
+ let wake
+ if(typeof orca.on==='function')orca.on('agent.status.changed',()=>{
+  if(document.hidden||wake)return
+  wake=setTimeout(()=>{wake=0;if(!document.hidden)void refresh()},600)
+ })
+ const tick=async()=>{
+  if(!document.hidden)await refresh()
+  setTimeout(tick,misses===1?4000:8000)
+ }
+ void tick()
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+}
+start()
+</script>
+</body>
+</html>

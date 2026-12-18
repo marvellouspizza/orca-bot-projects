@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 2,
+  "id": "bot-projects",
+  "name": "项目 Bots",
+  "version": "1.4.1",
+  "description": "按项目查看 Bot 和消息流，会话和窗口自动提取任务名，右键可改名。支持自定义分组、排序和跳转。",
+  "engines": { "orca": ">=1.4.304" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "contributes": {
+    "panels": [
+      { "id": "directory", "title": "项目 Bots", "icon": "bot", "entry": "panel/index.html" }
+    ]
+  },
+  "capabilities": [{ "kind": "workspace:read" }, { "kind": "storage:own" }, { "kind": "agent:read" }]
+}
